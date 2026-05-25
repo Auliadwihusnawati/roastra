@@ -84,10 +84,21 @@ class CartController extends Controller
             return redirect()->route('cart.index')->with('error', 'Keranjang kosong!');
         }
 
+        $request->validate([
+            'order_type' => 'required|in:pickup,delivery',
+            'notes' => 'nullable|string',
+        ]);
+
+        $orderType = $request->input('order_type', 'pickup');
+
         // Validasi nomor HP dan alamat sebelum checkout
         $user = auth()->user();
-        if (empty($user->phone) || empty($user->address)) {
-            return redirect()->route('profile.show')->with('error', 'Silakan lengkapi nomor HP dan alamat pengiriman Anda terlebih dahulu sebelum melakukan pemesanan!');
+        if (empty($user->phone)) {
+            return redirect()->route('profile.show')->with('error', 'Silakan lengkapi nomor HP Anda terlebih dahulu sebelum melakukan pemesanan!');
+        }
+
+        if ($orderType === 'delivery' && empty($user->address)) {
+            return redirect()->route('profile.show')->with('error', 'Silakan lengkapi alamat pengiriman Anda di profil terlebih dahulu sebelum melakukan pemesanan delivery!');
         }
 
         $totalPrice = 0;
@@ -117,9 +128,12 @@ class CartController extends Controller
             return redirect()->route('cart.index')->with('error', 'Tidak ada item valid di keranjang!');
         }
 
+        $deliveryFee = $orderType === 'delivery' ? 10000 : 0;
+        $totalPrice += $deliveryFee;
+
         // Buat order dan kurangi stok dalam database transaction untuk keamanan konsistensi data
         try {
-            $order = \Illuminate\Support\Facades\DB::transaction(function () use ($orderItems, $totalPrice, $request) {
+            $order = \Illuminate\Support\Facades\DB::transaction(function () use ($orderItems, $totalPrice, $orderType, $deliveryFee, $user, $request) {
                 $order = \App\Models\Order::create([
                     'user_id' => auth()->id(),
                     'order_number' => \App\Models\Order::generateOrderNumber(),
@@ -127,6 +141,10 @@ class CartController extends Controller
                     'status' => 'pending',
                     'payment_status' => 'belum_bayar',
                     'notes' => $request->notes,
+                    'order_type' => $orderType,
+                    'delivery_address' => $orderType === 'delivery' ? $user->address : null,
+                    'delivery_fee' => $deliveryFee,
+                    'delivery_status' => $orderType === 'delivery' ? 'menunggu_kurir' : null,
                 ]);
 
                 foreach ($orderItems as $item) {

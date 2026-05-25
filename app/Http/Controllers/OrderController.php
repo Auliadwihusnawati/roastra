@@ -23,7 +23,7 @@ class OrderController extends Controller
             abort(403);
         }
 
-        $order->load('items.product');
+        $order->load(['items.product', 'courier']);
 
         return view('orders.show', compact('order'));
     }

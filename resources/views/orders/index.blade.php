@@ -305,17 +305,53 @@
                 <div class="order-card-header">
                     <div class="order-meta">
                         <span class="order-date">{{ $order->created_at->format('d M Y, H:i') }}</span>
-                        <span class="order-number">{{ $order->order_number }}</span>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <span class="order-number">{{ $order->order_number }}</span>
+                            @if($order->status !== 'selesai' && $order->status !== 'dibatalkan')
+                                <span class="update-pulse-dot" title="Pesanan sedang diproses/berjalan"></span>
+                            @endif
+                        </div>
                     </div>
                     <div class="order-status-wrap">
-                        @if($order->status === 'pending' && $order->payment_status === 'menunggu_konfirmasi')
-                            <span class="status-badge status-badge-diproses">Verifikasi</span>
-                            <span class="action-notice" style="color: #d8b4fe;">Menunggu verifikasi admin</span>
-                        @else
-                            <span class="status-badge status-badge-{{ $order->status }}">{{ $order->status_label }}</span>
-                            @if($order->status == 'pending')
-                                <span class="action-notice">Segera lakukan pembayaran</span>
+                        <div style="display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap;">
+                            @if($order->order_type === 'delivery')
+                                <span class="status-badge" style="background: rgba(180, 120, 60, 0.15); border: 1px solid rgba(180, 120, 60, 0.25); color: #e8c496; display: inline-flex; align-items: center; gap: 6px;">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color: #b47a3c; flex-shrink: 0;">
+                                        <circle cx="6" cy="18" r="3"></circle>
+                                        <circle cx="18" cy="18" r="3"></circle>
+                                        <rect x="4" y="9" width="4" height="4" rx="0.5"></rect>
+                                        <path d="M6 18l4-5h7l1 5"></path>
+                                        <path d="M10 13h-3"></path>
+                                        <path d="M17 13l-1-7h3"></path>
+                                    </svg>
+                                    Delivery
+                                </span>
+                            @else
+                                <span class="status-badge" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: rgba(255,255,255,0.7); display: inline-flex; align-items: center; gap: 6px;">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color: #8c8478; flex-shrink: 0;">
+                                        <path d="M17 8h1a4 4 0 1 1 0 8h-1"></path>
+                                        <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8z"></path>
+                                        <line x1="6" y1="2" x2="6" y2="4"></line>
+                                        <line x1="10" y1="2" x2="10" y2="4"></line>
+                                        <line x1="14" y1="2" x2="14" y2="4"></line>
+                                    </svg>
+                                    Pickup
+                                </span>
                             @endif
+
+                            @if($order->status === 'pending' && $order->payment_status === 'menunggu_konfirmasi')
+                                <span class="status-badge status-badge-diproses">Verifikasi</span>
+                            @else
+                                <span class="status-badge status-badge-{{ $order->status }}">{{ $order->status_label }}</span>
+                            @endif
+                        </div>
+
+                        @if($order->status === 'pending' && $order->payment_status === 'menunggu_konfirmasi')
+                            <span class="action-notice" style="color: #d8b4fe;">Menunggu verifikasi admin</span>
+                        @elseif($order->status === 'pending')
+                            <span class="action-notice">Segera lakukan pembayaran</span>
+                        @elseif($order->order_type === 'delivery' && $order->status !== 'selesai' && $order->status !== 'dibatalkan')
+                            <span class="action-notice" style="color: #e8c496;">Pengiriman: {{ $order->delivery_status_label ?? 'Menunggu diproses' }}</span>
                         @endif
                     </div>
                 </div>

@@ -113,6 +113,20 @@
             justify-content: center;
         }
 
+        .update-pulse-dot {
+            width: 8px;
+            height: 8px;
+            background: #ef4444;
+            border-radius: 50%;
+            box-shadow: 0 0 8px rgba(239, 68, 68, 0.8);
+            animation: dot-pulse 1.5s infinite;
+        }
+        @keyframes dot-pulse {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { transform: scale(1.1); box-shadow: 0 0 0 5px rgba(239, 68, 68, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+
         .navbar-right {
             display: flex;
             align-items: center;
@@ -513,7 +527,12 @@
     @yield('styles')
 </head>
 <body>
-    @php $cartCount = count(session('cart', [])); @endphp
+    @php
+        $cartCount = count(session('cart', []));
+        $activeOrdersCount = auth()->check() ? \App\Models\Order::where('user_id', auth()->id())
+            ->whereNotIn('status', ['selesai', 'dibatalkan'])
+            ->count() : 0;
+    @endphp
 
     <nav class="navbar">
         <a href="{{ route('dashboard') }}" class="navbar-brand">
@@ -548,7 +567,12 @@
                     <span class="cart-badge">{{ $cartCount }}</span>
                 @endif
             </a>
-            <a href="{{ route('orders.index') }}" class="{{ request()->routeIs('orders.*') ? 'active' : '' }}">Pesanan</a>
+            <a href="{{ route('orders.index') }}" class="{{ request()->routeIs('orders.*') ? 'active' : '' }}" style="position: relative; display: inline-flex; align-items: center; gap: 6px;">
+                Pesanan
+                @if($activeOrdersCount > 0)
+                    <span class="update-pulse-dot" style="margin-left: 2px;"></span>
+                @endif
+            </a>
         </div>
 
         <div class="navbar-right">
@@ -603,12 +627,115 @@
             </div>
             <span>Keranjang</span>
         </a>
-        <a href="{{ route('orders.index') }}" class="bottom-nav-link {{ request()->routeIs('orders.*') ? 'active' : '' }}">
+        <a href="{{ route('orders.index') }}" class="bottom-nav-link {{ request()->routeIs('orders.*') ? 'active' : '' }}" style="position: relative;">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
             <span>Pesanan</span>
+            @if($activeOrdersCount > 0)
+                <span class="update-pulse-dot" style="position: absolute; top: 6px; right: 28px; width: 8px; height: 8px;"></span>
+            @endif
         </a>
     </div>
 
+    <!-- SweetAlert2 for modern confirmation popups -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Find all forms with confirm in their onsubmit attribute and convert them to SweetAlert2
+            document.querySelectorAll('form[onsubmit*="confirm("]').forEach(form => {
+                const onsubmitAttr = form.getAttribute('onsubmit');
+                const match = onsubmitAttr.match(/confirm\(['"](.*?)['"]\)/);
+                const message = match ? match[1] : 'Apakah Anda yakin?';
+                
+                // Remove inline onsubmit to prevent native browser dialog
+                form.removeAttribute('onsubmit');
+                
+                form.addEventListener('submit', function(e) {
+                    e.preventDefault();
+                    
+                    Swal.fire({
+                        title: 'Konfirmasi Tindakan',
+                        text: message,
+                        icon: 'warning',
+                        iconColor: '#d4a76a',
+                        showCancelButton: true,
+                        confirmButtonText: 'Ya, Lanjutkan',
+                        cancelButtonText: 'Batal',
+                        background: '#171412',
+                        color: '#e7e5e4',
+                        customClass: {
+                            popup: 'roastra-swal-popup',
+                            title: 'roastra-swal-title',
+                            htmlContainer: 'roastra-swal-text',
+                            confirmButton: 'roastra-swal-confirm-btn',
+                            cancelButton: 'roastra-swal-cancel-btn',
+                            actions: 'roastra-swal-actions'
+                        },
+                        buttonsStyling: false
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            form.submit();
+                        }
+                    });
+                });
+            });
+        });
+    </script>
+    <style>
+        /* SweetAlert2 Roastra Premium Dark/Gold Theme Customization */
+        .roastra-swal-popup {
+            border: 1px solid rgba(180, 120, 60, 0.2) !important;
+            border-radius: 16px !important;
+            box-shadow: 0 24px 48px rgba(0, 0, 0, 0.8) !important;
+            padding: 24px !important;
+            font-family: 'Inter', sans-serif !important;
+        }
+        .roastra-swal-title {
+            color: #d4a76a !important;
+            font-size: 20px !important;
+            font-weight: 700 !important;
+            margin-bottom: 8px !important;
+        }
+        .roastra-swal-text {
+            color: #a8a29e !important;
+            font-size: 14.5px !important;
+            line-height: 1.6 !important;
+        }
+        .roastra-swal-actions {
+            gap: 12px !important;
+            margin-top: 20px !important;
+        }
+        .roastra-swal-confirm-btn {
+            background: linear-gradient(135deg, #b47a3c, #8b5e2f) !important;
+            color: #fff !important;
+            font-size: 14px !important;
+            font-weight: 600 !important;
+            padding: 10px 24px !important;
+            border-radius: 8px !important;
+            border: none !important;
+            box-shadow: 0 4px 12px rgba(180, 120, 60, 0.2) !important;
+            cursor: pointer !important;
+            transition: all 0.2s ease !important;
+        }
+        .roastra-swal-confirm-btn:hover {
+            opacity: 0.9 !important;
+            transform: translateY(-1px) !important;
+        }
+        .roastra-swal-cancel-btn {
+            background: #292524 !important;
+            color: #a8a29e !important;
+            font-size: 14px !important;
+            font-weight: 500 !important;
+            padding: 10px 24px !important;
+            border-radius: 8px !important;
+            border: 1px solid rgba(255, 255, 255, 0.05) !important;
+            cursor: pointer !important;
+            transition: all 0.2s ease !important;
+        }
+        .roastra-swal-cancel-btn:hover {
+            background: #3e3a38 !important;
+            color: #fff !important;
+        }
+    </style>
     @yield('scripts')
 </body>
 </html>

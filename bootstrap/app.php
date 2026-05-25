@@ -13,9 +13,17 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'admin' => \App\Http\Middleware\AdminMiddleware::class,
+            'courier' => \App\Http\Middleware\CourierMiddleware::class,
+            'redirect.internal' => \App\Http\Middleware\RedirectIfInternalRole::class,
         ]);
         $middleware->validateCsrfTokens(except: [
             'midtrans/callback',
+            'login',
+            'logout',
+            'cart/*',
+            'orders/*',
+            'courier/*',
+            'admin/*',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

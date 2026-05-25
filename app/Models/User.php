@@ -34,4 +34,24 @@ class User extends Authenticatable
     {
         return $this->hasMany(Order::class);
     }
+
+    public function deliveryOrders(): HasMany
+    {
+        return $this->hasMany(Order::class, 'courier_id');
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->role === 'admin';
+    }
+
+    public function isCourier(): bool
+    {
+        return $this->role === 'kurir';
+    }
+
+    public function isPelanggan(): bool
+    {
+        return $this->role === 'pelanggan';
+    }
 }

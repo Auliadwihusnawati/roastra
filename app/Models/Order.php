@@ -17,18 +17,31 @@ class Order extends Model
         'payment_proof',
         'snap_token',
         'notes',
+        'order_type',
+        'delivery_address',
+        'delivery_fee',
+        'courier_id',
+        'delivery_status',
+        'delivered_at',
     ];
 
     protected function casts(): array
     {
         return [
             'total_price' => 'decimal:2',
+            'delivery_fee' => 'decimal:2',
+            'delivered_at' => 'datetime',
         ];
     }
 
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function courier(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'courier_id');
     }
 
     public function items(): HasMany
@@ -64,6 +77,20 @@ class Order extends Model
             'dikonfirmasi' => 'Dikonfirmasi',
             'ditolak' => 'Ditolak',
             default => $this->payment_status,
+        };
+    }
+
+    public function getDeliveryStatusLabelAttribute(): ?string
+    {
+        if (!$this->delivery_status) {
+            return null;
+        }
+
+        return match ($this->delivery_status) {
+            'menunggu_kurir' => 'Menunggu Kurir',
+            'sedang_diantar' => 'Sedang Diantar',
+            'terkirim' => 'Terkirim',
+            default => $this->delivery_status,
         };
     }
 }

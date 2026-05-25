@@ -101,6 +101,10 @@ class AuthController extends Controller
             return view('dashboard.admin', compact('user', 'totalPengguna', 'totalProduk', 'pesananBaru', 'pendapatan'));
         }
 
+        if ($user->role === 'kurir') {
+            return redirect()->route('courier.dashboard');
+        }
+
         return view('dashboard.pelanggan', compact('user'));
     }
 

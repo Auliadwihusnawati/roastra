@@ -16,6 +16,7 @@
                 <option value="">Semua Role</option>
                 <option value="admin" {{ request('role') == 'admin' ? 'selected' : '' }}>Admin</option>
                 <option value="pelanggan" {{ request('role') == 'pelanggan' ? 'selected' : '' }}>Pelanggan</option>
+                <option value="kurir" {{ request('role') == 'kurir' ? 'selected' : '' }}>Kurir</option>
             </select>
             <button type="submit" class="btn btn-secondary">Filter</button>
             @if(request()->hasAny(['search', 'role']))
@@ -54,6 +55,8 @@
                             <td>
                                 @if($user->role === 'admin')
                                     <span class="badge badge-admin">Admin</span>
+                                @elseif($user->role === 'kurir')
+                                    <span class="badge badge-kurir" style="background: rgba(180, 120, 60, 0.15); border: 1px solid rgba(180, 120, 60, 0.25); color: #e8c496; font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 20px;">Kurir</span>
                                 @else
                                     <span class="badge badge-pelanggan">Pelanggan</span>
                                 @endif
@@ -62,14 +65,25 @@
                             <td>{{ $user->created_at->format('d M Y') }}</td>
                             <td>
                                 @if($user->id !== auth()->id())
-                                    <form action="{{ route('admin.users.destroy', $user) }}" method="POST" onsubmit="return confirm('Yakin ingin menghapus pengguna ini? Semua data pesanan pengguna ini akan ikut terhapus!');">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="btn btn-sm btn-danger">
-                                            <svg viewBox="0 0 24 24" style="width:13px;height:13px;"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                                            Hapus
-                                        </button>
-                                    </form>
+                                    <div style="display: flex; align-items: center; gap: 8px;">
+                                        <form action="{{ route('admin.users.updateRole', $user) }}" method="POST" style="margin-bottom: 0;">
+                                            @csrf
+                                            @method('PUT')
+                                            <select name="role" onchange="this.form.submit()" style="font-size: 11.5px; padding: 4px 8px; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.08); color: #fff; border-radius: 6px; cursor: pointer; outline: none; font-family: 'Inter', sans-serif;">
+                                                <option value="pelanggan" {{ $user->role === 'pelanggan' ? 'selected' : '' }}>Pelanggan</option>
+                                                <option value="kurir" {{ $user->role === 'kurir' ? 'selected' : '' }}>Kurir</option>
+                                                <option value="admin" {{ $user->role === 'admin' ? 'selected' : '' }}>Admin</option>
+                                            </select>
+                                        </form>
+
+                                        <form action="{{ route('admin.users.destroy', $user) }}" method="POST" onsubmit="return confirm('Yakin ingin menghapus pengguna ini? Semua data pesanan pengguna ini akan ikut terhapus!');" style="margin-bottom: 0;">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-sm btn-danger" style="padding: 4px 10px; height: auto;">
+                                                Hapus
+                                            </button>
+                                        </form>
+                                    </div>
                                 @else
                                     <span style="font-size: 11px; color: #57534e; font-weight: 500;">Anda</span>
                                 @endif

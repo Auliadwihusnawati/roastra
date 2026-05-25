@@ -25,8 +25,35 @@
                 <div style="color: #d6d3d1;">{{ $order->user->email }}</div>
                 <div style="color: #78716c;">No. HP</div>
                 <div style="color: #d6d3d1;">{{ $order->user->phone ?? '-' }}</div>
-                <div style="color: #78716c;">Alamat</div>
+                <div style="color: #78716c;">Tipe Pesanan</div>
+                <div style="color: #e8c496; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">
+                    @if($order->order_type === 'delivery')
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color: #b47a3c; flex-shrink: 0;">
+                            <circle cx="6" cy="18" r="3"></circle>
+                            <circle cx="18" cy="18" r="3"></circle>
+                            <rect x="4" y="9" width="4" height="4" rx="0.5"></rect>
+                            <path d="M6 18l4-5h7l1 5"></path>
+                            <path d="M10 13h-3"></path>
+                            <path d="M17 13l-1-7h3"></path>
+                        </svg>
+                        Delivery (Antar Kurir)
+                    @else
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color: #8c8478; flex-shrink: 0;">
+                            <path d="M17 8h1a4 4 0 1 1 0 8h-1"></path>
+                            <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8z"></path>
+                            <line x1="6" y1="2" x2="6" y2="4"></line>
+                            <line x1="10" y1="2" x2="10" y2="4"></line>
+                            <line x1="14" y1="2" x2="14" y2="4"></line>
+                        </svg>
+                        Ambil Sendiri (Pickup)
+                    @endif
+                </div>
+                <div style="color: #78716c;">Alamat Profil</div>
                 <div style="color: #d6d3d1;">{{ $order->user->address ?? '-' }}</div>
+                @if($order->order_type === 'delivery')
+                    <div style="color: #78716c; font-weight: 600;">Alamat Kirim</div>
+                    <div style="color: #e8c496; font-weight: 600; line-height: 1.4;">{{ $order->delivery_address ?? $order->user->address ?? '-' }}</div>
+                @endif
             </div>
             
             @if($order->notes)
@@ -52,7 +79,21 @@
                 </tr>
                 @endforeach
                 <tr>
-                    <td style="padding: 16px 0 0 0; text-align: right; font-size: 14px; color: #78716c;">Total Pesanan</td>
+                    <td style="padding: 12px 0 0 0; text-align: right; font-size: 13.5px; color: #78716c;">Subtotal Produk</td>
+                    <td style="padding: 12px 0 0 0; text-align: right; font-size: 14.5px; font-weight: 600; color: #e7e5e4;">
+                        Rp {{ number_format($order->total_price - $order->delivery_fee, 0, ',', '.') }}
+                    </td>
+                </tr>
+                @if($order->order_type === 'delivery')
+                <tr>
+                    <td style="padding: 6px 0 0 0; text-align: right; font-size: 13.5px; color: #78716c;">Ongkos Kirim</td>
+                    <td style="padding: 6px 0 0 0; text-align: right; font-size: 14.5px; font-weight: 600; color: #e7e5e4;">
+                        Rp {{ number_format($order->delivery_fee, 0, ',', '.') }}
+                    </td>
+                </tr>
+                @endif
+                <tr>
+                    <td style="padding: 16px 0 0 0; text-align: right; font-size: 14px; color: #78716c; font-weight: 700;">Total Pembayaran</td>
                     <td style="padding: 16px 0 0 0; text-align: right; font-size: 20px; font-weight: 800; color: #d4a76a;">
                         Rp {{ number_format($order->total_price, 0, ',', '.') }}
                     </td>
@@ -91,6 +132,58 @@
                 </button>
             </form>
         </div>
+
+        @if($order->order_type === 'delivery')
+        {{-- Card Penugasan Kurir --}}
+        <div class="card">
+            <h3 style="margin-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 12px; font-size: 15px; color: #d6d3d1;">Penugasan Kurir Café</h3>
+            
+            <div style="margin-bottom: 16px; font-size: 13.5px;">
+                <div style="color: #78716c; margin-bottom: 4px;">Kurir Saat Ini</div>
+                @if($order->courier)
+                    <div style="color: #e8c496; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color: #b47a3c; flex-shrink: 0;">
+                            <circle cx="6" cy="18" r="3"></circle>
+                            <circle cx="18" cy="18" r="3"></circle>
+                            <rect x="4" y="9" width="4" height="4" rx="0.5"></rect>
+                            <path d="M6 18l4-5h7l1 5"></path>
+                            <path d="M10 13h-3"></path>
+                            <path d="M17 13l-1-7h3"></path>
+                        </svg>
+                        {{ $order->courier->name }}
+                    </div>
+                    <div style="font-size: 12px; color: #78716c;">HP: {{ $order->courier->phone ?? '-' }}</div>
+                @else
+                    <span style="color: #ef4444; font-style: italic;">Belum Ditugaskan</span>
+                @endif
+            </div>
+
+            <div style="margin-bottom: 20px; font-size: 13.5px;">
+                <div style="color: #78716c; margin-bottom: 4px;">Status Pengiriman</div>
+                <span class="badge" style="font-size: 11.5px; padding: 4px 10px; background: rgba(180, 120, 60, 0.15); border: 1px solid rgba(180, 120, 60, 0.25); color: #e8c496;">{{ $order->delivery_status_label ?? 'Menunggu Kurir' }}</span>
+            </div>
+
+            <form action="{{ route('admin.orders.assignCourier', $order) }}" method="POST">
+                @csrf
+                @method('PUT')
+                <div class="form-group">
+                    <label>Pilih Kurir Café</label>
+                    <select name="courier_id" class="form-control" required>
+                        <option value="" disabled selected>-- Pilih Kurir --</option>
+                        @foreach($couriers as $courier)
+                            <option value="{{ $courier->id }}" {{ ($order->courier_id == $courier->id) ? 'selected' : '' }}>
+                                {{ $courier->name }} ({{ $courier->phone ?? 'Belum ada No. HP' }})
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center; background: linear-gradient(135deg, #b47a3c, #8b5e2f); border-color: #8b5e2f; margin-top: 10px;">
+                    <svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke-width:2;"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+                    Tugaskan Kurir
+                </button>
+            </form>
+        </div>
+        @endif
 
         {{-- Card Konfirmasi Pembayaran --}}
         <div class="card">

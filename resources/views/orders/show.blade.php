@@ -433,12 +433,23 @@
 
 @php
     // Timeline steps calculations
-    $steps = [
-        ['label' => 'Pesanan Dibuat', 'completed' => true, 'active' => false],
-        ['label' => 'Menunggu Pembayaran', 'completed' => false, 'active' => false],
-        ['label' => 'Sedang Diproses', 'completed' => false, 'active' => false],
-        ['label' => 'Pesanan Selesai', 'completed' => false, 'active' => false],
-    ];
+    $isDelivery = $order->order_type === 'delivery';
+    if ($isDelivery) {
+        $steps = [
+            ['label' => 'Pesanan Dibuat', 'completed' => true, 'active' => false],
+            ['label' => 'Menunggu Pembayaran', 'completed' => false, 'active' => false],
+            ['label' => 'Sedang Diproses', 'completed' => false, 'active' => false],
+            ['label' => 'Sedang Diantar', 'completed' => false, 'active' => false],
+            ['label' => 'Selesai', 'completed' => false, 'active' => false],
+        ];
+    } else {
+        $steps = [
+            ['label' => 'Pesanan Dibuat', 'completed' => true, 'active' => false],
+            ['label' => 'Menunggu Pembayaran', 'completed' => false, 'active' => false],
+            ['label' => 'Sedang Diproses', 'completed' => false, 'active' => false],
+            ['label' => 'Pesanan Selesai', 'completed' => false, 'active' => false],
+        ];
+    }
 
     if ($order->payment_status === 'menunggu_konfirmasi') {
         $steps[1]['label'] = 'Menunggu Verifikasi';
@@ -450,23 +461,43 @@
 
     if ($order->status === 'pending') {
         $steps[1]['active'] = true;
-        $progressWidth = '33.3%';
+        $progressWidth = $isDelivery ? '25%' : '33.3%';
     } elseif ($order->status === 'dibayar') {
         $steps[0]['completed'] = true;
         $steps[1]['completed'] = true;
         $steps[2]['active'] = true;
-        $progressWidth = '66.6%';
+        $progressWidth = $isDelivery ? '50%' : '66.6%';
     } elseif ($order->status === 'diproses') {
         $steps[0]['completed'] = true;
         $steps[1]['completed'] = true;
         $steps[2]['completed'] = true;
-        $steps[3]['active'] = true;
-        $progressWidth = '80%';
+        
+        if ($isDelivery) {
+            if ($order->delivery_status === 'sedang_diantar') {
+                $steps[3]['completed'] = true;
+                $steps[4]['active'] = true;
+                $progressWidth = '75%';
+            } else { // menunggu_kurir or null
+                $steps[3]['active'] = true;
+                $progressWidth = '62.5%';
+            }
+        } else {
+            $steps[3]['active'] = true;
+            $progressWidth = '80%';
+        }
     } elseif ($order->status === 'selesai') {
-        $steps[0]['completed'] = true;
-        $steps[1]['completed'] = true;
-        $steps[2]['completed'] = true;
-        $steps[3]['completed'] = true;
+        if ($isDelivery) {
+            $steps[0]['completed'] = true;
+            $steps[1]['completed'] = true;
+            $steps[2]['completed'] = true;
+            $steps[3]['completed'] = true;
+            $steps[4]['completed'] = true;
+        } else {
+            $steps[0]['completed'] = true;
+            $steps[1]['completed'] = true;
+            $steps[2]['completed'] = true;
+            $steps[3]['completed'] = true;
+        }
         $progressWidth = '100%';
     } elseif ($order->status === 'dibatalkan') {
         // Show flat red bar for cancelled
@@ -520,6 +551,16 @@
                     <span class="info-value">{{ $order->created_at->format('d F Y, H:i') }}</span>
                 </div>
                 <div class="info-row">
+                    <span class="info-label">Tipe Pesanan</span>
+                    <span class="info-value" style="font-weight: 700;">{{ $order->order_type === 'delivery' ? 'Delivery (Antar Kurir)' : 'Ambil Sendiri (Pickup)' }}</span>
+                </div>
+                @if($order->order_type === 'delivery')
+                    <div class="info-row">
+                        <span class="info-label">Ongkos Kirim</span>
+                        <span class="info-value">Rp {{ number_format($order->delivery_fee, 0, ',', '.') }}</span>
+                    </div>
+                @endif
+                <div class="info-row">
                     <span class="info-label">Status Pembayaran</span>
                     <span class="badge badge-{{ str_replace('_', '-', $order->payment_status) }}">{{ $order->payment_status_label }}</span>
                 </div>
@@ -555,8 +596,21 @@
                 @endforeach
             </div>
             
+            <div style="margin-top: 24px; display: flex; flex-direction: column; gap: 8px; font-size: 14px;">
+                <div style="display: flex; justify-content: space-between;">
+                    <span style="color: rgba(255,255,255,0.4);">Subtotal Produk</span>
+                    <span style="color: rgba(255,255,255,0.8);">Rp {{ number_format($order->total_price - $order->delivery_fee, 0, ',', '.') }}</span>
+                </div>
+                @if($order->order_type === 'delivery')
+                    <div style="display: flex; justify-content: space-between;">
+                        <span style="color: rgba(255,255,255,0.4);">Ongkos Kirim</span>
+                        <span style="color: rgba(255,255,255,0.8);">Rp {{ number_format($order->delivery_fee, 0, ',', '.') }}</span>
+                    </div>
+                @endif
+            </div>
+
             <div class="total-summary">
-                <span class="total-summary-label">Total Belanja</span>
+                <span class="total-summary-label">Total Bayar</span>
                 <span class="total-summary-val">Rp {{ number_format($order->total_price, 0, ',', '.') }}</span>
             </div>
         </div>
@@ -599,17 +653,73 @@
             @endif
         @elseif($order->status === 'dibayar' || $order->status === 'diproses')
             <div class="status-alert-box processing">
-                <h3 class="status-alert-title processing">
-                    ☕ Sedang Disiapkan
-                </h3>
-                <p class="status-alert-desc">
-                    Terima kasih! Pembayaran Anda sudah diterima/diverifikasi. Barista kami sedang menyeduh pesanan kopi terbaik Anda dengan teliti. Mohon tunggu informasi pengiriman berikutnya.
-                </p>
+                @if($order->order_type === 'delivery')
+                    @if($order->delivery_status === 'sedang_diantar')
+                        <h3 class="status-alert-title processing" style="display: inline-flex; align-items: center; gap: 8px;">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color: #b47a3c; flex-shrink: 0;">
+                                <circle cx="6" cy="18" r="3"></circle>
+                                <circle cx="18" cy="18" r="3"></circle>
+                                <rect x="4" y="9" width="4" height="4" rx="0.5"></rect>
+                                <path d="M6 18l4-5h7l1 5"></path>
+                                <path d="M10 13h-3"></path>
+                                <path d="M17 13l-1-7h3"></path>
+                            </svg>
+                            Sedang Diantar
+                        </h3>
+                        <p class="status-alert-desc">
+                            Pesanan Anda sedang diantarkan oleh kurir kami (**{{ $order->courier->name ?? 'Kurir Roastra' }}**). Harap pastikan nomor telepon Anda aktif untuk mempermudah kurir menghubungi Anda.
+                        </p>
+                    @elseif($order->delivery_status === 'menunggu_kurir')
+                        <h3 class="status-alert-title processing" style="display: inline-flex; align-items: center; gap: 8px;">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color: #b47a3c; flex-shrink: 0;">
+                                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                                <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                                <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                            </svg>
+                            Menunggu Kurir
+                        </h3>
+                        <p class="status-alert-desc">
+                            Kopi Anda telah disiapkan! Kami sedang menugaskan kurir café kami untuk segera menjemput dan mengantarkan pesanan Anda ke alamat pengiriman.
+                        </p>
+                    @else
+                        <h3 class="status-alert-title processing" style="display: inline-flex; align-items: center; gap: 8px;">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color: #b47a3c; flex-shrink: 0;">
+                                <path d="M17 8h1a4 4 0 1 1 0 8h-1"></path>
+                                <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8z"></path>
+                                <line x1="6" y1="2" x2="6" y2="4"></line>
+                                <line x1="10" y1="2" x2="10" y2="4"></line>
+                                <line x1="14" y1="2" x2="14" y2="4"></line>
+                            </svg>
+                            Sedang Disiapkan
+                        </h3>
+                        <p class="status-alert-desc">
+                            Pembayaran dikonfirmasi! Barista kami sedang menyiapkan pesanan kopi terbaik Anda. Kurir akan segera ditugaskan setelah pesanan siap.
+                        </p>
+                    @endif
+                @else
+                    <h3 class="status-alert-title processing" style="display: inline-flex; align-items: center; gap: 8px;">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color: #b47a3c; flex-shrink: 0;">
+                            <path d="M17 8h1a4 4 0 1 1 0 8h-1"></path>
+                            <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8z"></path>
+                            <line x1="6" y1="2" x2="6" y2="4"></line>
+                            <line x1="10" y1="2" x2="10" y2="4"></line>
+                            <line x1="14" y1="2" x2="14" y2="4"></line>
+                        </svg>
+                        Sedang Disiapkan
+                    </h3>
+                    <p class="status-alert-desc">
+                        Terima kasih! Pembayaran Anda sudah diterima/diverifikasi. Barista kami sedang menyeduh pesanan kopi terbaik Anda dengan teliti. Silakan kunjungi outlet kami untuk mengambil pesanan jika status siap.
+                    </p>
+                @endif
             </div>
         @elseif($order->status === 'selesai')
             <div class="status-alert-box completed">
-                <h3 class="status-alert-title completed">
-                    ✨ Pesanan Selesai
+                <h3 class="status-alert-title completed" style="display: inline-flex; align-items: center; gap: 8px;">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color: #10b981; flex-shrink: 0;">
+                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                        <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                    </svg>
+                    Pesanan Selesai
                 </h3>
                 <p class="status-alert-desc">
                     Pesanan Anda telah berhasil dikirim dan diselesaikan. Semoga Anda menikmati cita rasa kopi ROASTRA. Bagikan momen kopi Anda dan sampai jumpa di pesanan berikutnya!
@@ -617,8 +727,13 @@
             </div>
         @elseif($order->status === 'dibatalkan')
             <div class="status-alert-box cancelled">
-                <h3 class="status-alert-title cancelled">
-                    ❌ Pesanan Dibatalkan
+                <h3 class="status-alert-title cancelled" style="display: inline-flex; align-items: center; gap: 8px;">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color: #ef4444; flex-shrink: 0;">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="15" y1="9" x2="9" y2="15"></line>
+                        <line x1="9" y1="9" x2="15" y2="15"></line>
+                    </svg>
+                    Pesanan Dibatalkan
                 </h3>
                 <p class="status-alert-desc">
                     Pesanan ini telah dibatalkan. Jika Anda merasa ini merupakan kesalahan atau ingin melakukan pemesanan baru, silakan kunjungi menu katalog kami kembali.
@@ -626,11 +741,11 @@
             </div>
         @endif
 
-        <!-- Alamat Pengiriman -->
+        <!-- Informasi Pengiriman / Pengambilan -->
         <div class="card delivery-card">
             <h3 class="card-subtitle" style="margin-bottom: 20px;">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#b47a3c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                Informasi Pengiriman
+                Detail Pengantaran
             </h3>
             
             <div class="delivery-info-group">
@@ -659,10 +774,46 @@
                         <svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
                     </div>
                     <div class="delivery-info-text">
-                        <span class="delivery-label">Alamat Pengiriman</span>
-                        <span class="delivery-val">{{ $order->user->address ?? 'Alamat belum diatur di profil' }}</span>
+                        <span class="delivery-label">{{ $order->order_type === 'delivery' ? 'Alamat Pengiriman' : 'Lokasi Pengambilan' }}</span>
+                        <span class="delivery-val">
+                            @if($order->order_type === 'delivery')
+                                {{ $order->delivery_address ?? $order->user->address ?? 'Alamat belum diatur' }}
+                            @else
+                                Roastra Coffee Outlet (Ambil Sendiri)
+                            @endif
+                        </span>
                     </div>
                 </div>
+
+                @if($order->order_type === 'delivery')
+                    <div class="delivery-info-row">
+                        <div class="delivery-info-icon">
+                            <svg viewBox="0 0 24 24"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+                        </div>
+                        <div class="delivery-info-text">
+                            <span class="delivery-label">Kurir Pengantar</span>
+                            <span class="delivery-val">
+                                @if($order->courier)
+                                    <strong>{{ $order->courier->name }}</strong> ({{ $order->courier->phone ?? 'Tanpa nomor HP' }})
+                                @else
+                                    <span style="color: rgba(255,255,255,0.4); font-style: italic;">Mencari kurir café...</span>
+                                @endif
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="delivery-info-row">
+                        <div class="delivery-info-icon">
+                            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                        </div>
+                        <div class="delivery-info-text">
+                            <span class="delivery-label">Status Pengiriman</span>
+                            <span class="delivery-val" style="font-weight: 700; color: #e8c496;">
+                                {{ $order->delivery_status_label ?? 'Menunggu diproses' }}
+                            </span>
+                        </div>
+                    </div>
+                @endif
             </div>
 
             @if($order->notes)

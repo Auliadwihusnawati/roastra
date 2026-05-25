@@ -182,7 +182,7 @@
         border-color: rgba(180, 120, 60, 0.4);
     }
 
-    .qty-update-btn {
+    .qty-btn {
         width: 36px;
         height: 36px;
         display: flex;
@@ -195,10 +195,12 @@
         cursor: pointer;
         transition: all 0.2s ease;
         font-family: 'Inter', sans-serif;
-        font-size: 14px;
+        font-size: 18px;
+        font-weight: 600;
+        padding: 0;
     }
 
-    .qty-update-btn:hover {
+    .qty-btn:hover {
         background: rgba(180, 120, 60, 0.2);
     }
 
@@ -444,6 +446,112 @@
             min-width: auto;
         }
     }
+
+    /* Order Type Selector */
+    .order-type-group {
+        margin-bottom: 24px;
+    }
+    
+    .order-type-group label.group-title {
+        display: block;
+        font-size: 12px;
+        font-weight: 600;
+        color: rgba(255,255,255,0.4);
+        margin-bottom: 12px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+    }
+    
+    .order-type-options {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+    
+    .order-type-card {
+        border: 1px solid rgba(180, 120, 60, 0.15);
+        background: rgba(255, 255, 255, 0.02);
+        border-radius: 12px;
+        padding: 14px 16px;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        transition: all 0.3s ease;
+        position: relative;
+    }
+    
+    .order-type-card:hover {
+        border-color: rgba(180, 120, 60, 0.4);
+        background: rgba(180, 120, 60, 0.03);
+    }
+    
+    .order-type-card.active {
+        border-color: #e8c496;
+        background: rgba(180, 120, 60, 0.08);
+        box-shadow: 0 0 12px rgba(180, 120, 60, 0.1);
+    }
+    
+    .order-type-card input[type="radio"] {
+        position: absolute;
+        opacity: 0;
+        width: 0;
+        height: 0;
+    }
+    
+    .order-type-name {
+        font-size: 14px;
+        font-weight: 700;
+        color: #fff;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    
+    .order-type-name svg {
+        width: 16px;
+        height: 16px;
+        stroke: #e8c496;
+        fill: none;
+        stroke-width: 2;
+    }
+    
+    .order-type-desc {
+        font-size: 11px;
+        color: rgba(255,255,255,0.4);
+    }
+
+    .delivery-info-box {
+        background: rgba(180, 120, 60, 0.05);
+        border: 1px dashed rgba(180, 120, 60, 0.2);
+        border-radius: 12px;
+        padding: 14px;
+        font-size: 12px;
+        color: rgba(255,255,255,0.7);
+        margin-bottom: 20px;
+    }
+
+    .delivery-info-box p {
+        margin: 0;
+        line-height: 1.5;
+    }
+    
+    .delivery-info-box .address-title {
+        font-weight: 700;
+        color: #e8c496;
+        margin-bottom: 6px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    
+    .delivery-info-box .address-title svg {
+        width: 14px;
+        height: 14px;
+        stroke: currentColor;
+        fill: none;
+    }
 </style>
 @endsection
 
@@ -484,8 +592,9 @@
                     <form action="{{ route('cart.update', $item['product']) }}" method="POST" class="qty-control">
                         @csrf
                         @method('PUT')
-                        <input type="number" name="quantity" value="{{ $item['quantity'] }}" min="1" max="{{ $item['product']->stock }}">
-                        <button type="submit" class="qty-update-btn" title="Update jumlah">↻</button>
+                        <button type="button" class="qty-btn" onclick="this.nextElementSibling.stepDown(); this.form.submit();">−</button>
+                        <input type="number" name="quantity" value="{{ $item['quantity'] }}" min="1" max="{{ $item['product']->stock }}" onchange="this.form.submit()">
+                        <button type="button" class="qty-btn" onclick="this.previousElementSibling.stepUp(); this.form.submit();">+</button>
                     </form>
 
                     <div class="cart-item-subtotal">Rp {{ number_format($item['subtotal'], 0, ',', '.') }}</div>
@@ -514,13 +623,58 @@
 
             <div class="summary-divider"></div>
 
+            <div class="summary-row" id="delivery-fee-row" style="display: none;">
+                <span class="label">Ongkos Kirim</span>
+                <span class="value" style="color: #e8c496;">Rp 10.000</span>
+            </div>
+
             <div class="summary-total">
                 <span class="label">Total Harga</span>
-                <span class="value">Rp {{ number_format($total, 0, ',', '.') }}</span>
+                <span class="value" id="summary-total-val">Rp {{ number_format($total, 0, ',', '.') }}</span>
             </div>
 
             <form action="{{ route('cart.checkout') }}" method="POST">
                 @csrf
+                
+                <!-- Order Type Selection -->
+                <div class="order-type-group">
+                    <label class="group-title">Tipe Pesanan</label>
+                    <div class="order-type-options">
+                        <div class="order-type-card active" data-type="pickup">
+                            <input type="radio" name="order_type" value="pickup" checked>
+                            <span class="order-type-name">
+                                <svg viewBox="0 0 24 24"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/></svg>
+                                Ambil Sendiri
+                            </span>
+                            <span class="order-type-desc">Ambil di outlet Roastra</span>
+                        </div>
+                        <div class="order-type-card" data-type="delivery">
+                            <input type="radio" name="order_type" value="delivery">
+                            <span class="order-type-name">
+                                <svg viewBox="0 0 24 24"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+                                Delivery
+                            </span>
+                            <span class="order-type-desc">Antar ke alamat Anda</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Delivery Address Info Box -->
+                <div class="delivery-info-box" id="delivery-info-box" style="display: none;">
+                    <div class="address-title">
+                        <svg viewBox="0 0 24 24"><path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"/><circle cx="12" cy="10" r="3"/></svg>
+                        Alamat Pengiriman
+                    </div>
+                    @if(auth()->user()->address)
+                        <p>{{ auth()->user()->address }}</p>
+                    @else
+                        <p style="color: #ff6b6b; font-weight: 500;">
+                            Alamat belum diatur! 
+                            <a href="{{ route('profile.show') }}" style="color: #e8c496; text-decoration: underline;">Atur Alamat Sekarang</a>
+                        </p>
+                    @endif
+                </div>
+
                 <div class="summary-notes">
                     <label>Catatan Pesanan</label>
                     <textarea name="notes" placeholder="Contoh: Less sugar, extra ice, tanpa whipped cream..."></textarea>
@@ -532,6 +686,42 @@
             </form>
 
             <a href="{{ route('menu.index') }}" class="continue-link">← Lanjut Belanja</a>
+
+            <script>
+                document.addEventListener('DOMContentLoaded', function() {
+                    const orderTypeCards = document.querySelectorAll('.order-type-card');
+                    const deliveryFeeRow = document.getElementById('delivery-fee-row');
+                    const deliveryInfoBox = document.getElementById('delivery-info-box');
+                    const totalValElement = document.getElementById('summary-total-val');
+                    const baseTotal = {{ $total }};
+
+                    orderTypeCards.forEach(card => {
+                        card.addEventListener('click', function() {
+                            // Remove active class from all
+                            orderTypeCards.forEach(c => c.classList.remove('active'));
+                            
+                            // Add to clicked
+                            this.classList.add('active');
+                            
+                            // Check radio button
+                            const radio = this.querySelector('input[type="radio"]');
+                            radio.checked = true;
+
+                            // Toggle visibility and update total
+                            if (radio.value === 'delivery') {
+                                deliveryFeeRow.style.display = 'flex';
+                                deliveryInfoBox.style.display = 'block';
+                                const newTotal = baseTotal + 10000;
+                                totalValElement.textContent = 'Rp ' + newTotal.toLocaleString('id-ID');
+                            } else {
+                                deliveryFeeRow.style.display = 'none';
+                                deliveryInfoBox.style.display = 'none';
+                                totalValElement.textContent = 'Rp ' + baseTotal.toLocaleString('id-ID');
+                            }
+                        });
+                    });
+                });
+            </script>
         </div>
     </div>
 @else

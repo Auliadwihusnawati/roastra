@@ -5,7 +5,7 @@ use App\Http\Controllers\LandingController;
 use Illuminate\Support\Facades\Route;
 
 // Landing page
-Route::get('/', [LandingController::class, 'index'])->name('landing');
+Route::middleware('redirect.internal')->get('/', [LandingController::class, 'index'])->name('landing');
 
 // Routes untuk Guest (belum login)
 Route::middleware('guest')->group(function () {
@@ -25,10 +25,13 @@ Route::middleware('auth')->group(function () {
     Route::get('/dashboard', [AuthController::class, 'dashboard'])->name('dashboard');
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-    // Profil
+    // Profil (Bisa diakses semua role)
     Route::get('/profile', [\App\Http\Controllers\ProfileController::class, 'show'])->name('profile.show');
     Route::put('/profile', [\App\Http\Controllers\ProfileController::class, 'update'])->name('profile.update');
     Route::put('/profile/password', [\App\Http\Controllers\ProfileController::class, 'updatePassword'])->name('profile.password');
+
+    // Halaman Pelanggan (dibatasi dari admin & kurir)
+    Route::middleware('redirect.internal')->group(function () {
 
     // Menu (Katalog)
     Route::get('/menu', [\App\Http\Controllers\MenuController::class, 'index'])->name('menu.index');
@@ -49,6 +52,13 @@ Route::middleware('auth')->group(function () {
     // Pembayaran
     Route::get('/payment/{order}', [\App\Http\Controllers\PaymentController::class, 'show'])->name('payment.show');
     Route::post('/payment/{order}', [\App\Http\Controllers\PaymentController::class, 'upload'])->name('payment.upload');
+    });
+
+    // Courier Routes
+    Route::middleware('courier')->prefix('courier')->name('courier.')->group(function () {
+        Route::get('dashboard', [\App\Http\Controllers\CourierController::class, 'dashboard'])->name('dashboard');
+        Route::put('orders/{order}/delivery-status', [\App\Http\Controllers\CourierController::class, 'updateDeliveryStatus'])->name('orders.updateDeliveryStatus');
+    });
 
     // Admin Routes
     Route::middleware('admin')->prefix('admin')->name('admin.')->group(function () {
@@ -60,9 +70,11 @@ Route::middleware('auth')->group(function () {
         Route::get('orders/{order}', [\App\Http\Controllers\Admin\OrderController::class, 'show'])->name('orders.show');
         Route::put('orders/{order}/status', [\App\Http\Controllers\Admin\OrderController::class, 'updateStatus'])->name('orders.updateStatus');
         Route::put('orders/{order}/payment', [\App\Http\Controllers\Admin\OrderController::class, 'confirmPayment'])->name('orders.confirmPayment');
+        Route::put('orders/{order}/assign-courier', [\App\Http\Controllers\Admin\OrderController::class, 'assignCourier'])->name('orders.assignCourier');
 
         // Kelola Pengguna
         Route::get('users', [\App\Http\Controllers\Admin\UserController::class, 'index'])->name('users.index');
+        Route::put('users/{user}/role', [\App\Http\Controllers\Admin\UserController::class, 'updateRole'])->name('users.updateRole');
         Route::delete('users/{user}', [\App\Http\Controllers\Admin\UserController::class, 'destroy'])->name('users.destroy');
 
         // Laporan
